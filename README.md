@@ -1,195 +1,239 @@
 # LongShot
 
-A powerful macOS command-line tool for capturing full-page scrolling screenshots of web pages. Give it any URL, and it outputs a single long image containing the complete page content — including lazy-loaded images and dynamically rendered elements.
+A macOS scrolling screenshot tool that captures **any application** or **any web page** as a single long image. Scroll through a chat app, a document, a code editor — LongShot captures every frame, detects overlapping regions, and stitches them into one seamless image.
 
-## Features
+## Two Modes
 
-- **Full-page capture** — Automatically scrolls through the page to trigger lazy-loaded content, then captures everything in one shot
-- **Device emulation** — Built-in presets for Desktop, iPhone, iPad, and more
-- **Multiple formats** — PNG, JPEG, and WebP output
-- **Dark mode** — Capture pages in dark color scheme
-- **Smart cleanup** — Automatically hides fixed/sticky headers, footers, and cookie banners
-- **Custom element hiding** — Hide any element by CSS selector (ads, popups, banners)
-- **Batch capture** — Screenshot multiple URLs in one command
-- **Custom CSS/JS injection** — Modify pages before capture
-- **Retina-quality output** — 2x/3x scale factor for crisp screenshots
-- **Three browser engines** — Chromium (default), Firefox, WebKit
+| Mode | Command | Use Case |
+|------|---------|----------|
+| **App** | `longshot app` | Any macOS application — IM chats, documents, code editors, etc. |
+| **Web** | `longshot capture <url>` | Full-page web screenshots via headless browser |
 
 ## Installation
 
-### Prerequisites
-
-- Python 3.10+
-- pip
-
-### Quick Setup
-
 ```bash
-# Clone and install
-git clone <repo-url> && cd long-screenshot-mac
+# Python 3.10+ required
 pip install -e .
 
-# Install browser (one-time setup)
+# For web capture mode, also install the browser engine:
 longshot install
+# or: python -m playwright install chromium
 ```
 
-### Manual Browser Install
+## App Capture Mode (macOS)
+
+Capture scrolling screenshots of **any native macOS application**.
+
+### How It Works
+
+1. Select an open window (interactive picker or by app name)
+2. LongShot focuses the window and positions the cursor
+3. Automatically scrolls and captures frames at each step
+4. Detects fixed regions (title bars, toolbars, input areas) and excludes them from duplication
+5. Finds precise overlap between consecutive frames using template matching
+6. Stitches all frames into one seamless long image
+7. Stops automatically when no more content is detected
+
+### Quick Start
 
 ```bash
-python -m playwright install chromium
-# Optional: install other engines
-python -m playwright install firefox
-python -m playwright install webkit
+# Interactive — pick from all open windows
+longshot app
+
+# By app name — auto-selects the first matching window
+longshot app "WeChat"
+longshot app "Slack"
+longshot app "Notes"
+longshot app "Finder"
 ```
 
-## Usage
-
-### Basic Screenshot
+### Scroll Direction
 
 ```bash
-# Capture a full-page screenshot (auto-named)
+# Scroll DOWN to capture content below (default)
+longshot app "Safari" -d down
+
+# Scroll UP to capture older chat messages
+longshot app "WeChat" -d up
+longshot app "Slack" -d up
+```
+
+### Scroll Methods
+
+Different apps respond to different scroll inputs. Choose the one that works:
+
+```bash
+# Mouse wheel (default, works for most apps)
+longshot app "Notes" -m wheel
+
+# Page Down key (good for document viewers, PDFs)
+longshot app "Preview" -m pagedown
+
+# Arrow keys (works for list views, some chat apps)
+longshot app "Messages" -m arrow
+```
+
+### Tuning Scroll Behaviour
+
+```bash
+# Scroll more per step (faster, but risk missing content if too fast)
+longshot app "Safari" -a 10
+
+# Scroll less per step (slower, but safer for apps with complex rendering)
+longshot app "Figma" -a 2 -r 2
+
+# Longer delay after each scroll (for apps with smooth scroll animations)
+longshot app "Notion" --delay 1.0
+
+# Limit maximum scroll steps
+longshot app "Discord" --max-scrolls 50
+```
+
+### Manual Cropping
+
+If auto-detection doesn't perfectly exclude toolbars or sidebars:
+
+```bash
+# Crop 80px from top (e.g., a toolbar) and 60px from bottom (e.g., input bar)
+longshot app "Slack" --crop-top 80 --crop-bottom 60
+
+# Crop a sidebar from the left
+longshot app "Messages" --crop-left 300
+```
+
+### Output Options
+
+```bash
+longshot app "WeChat" -o chat_history.png
+longshot app "WeChat" -f jpeg -q 85
+longshot app "WeChat" -f webp -q 90
+```
+
+### Interrupt & Save
+
+Press **Ctrl+C** at any time to stop scrolling and save what has been captured so far.
+
+### Listing Windows
+
+```bash
+# See all open windows (helps find the right app name)
+longshot windows
+```
+
+### macOS Permissions
+
+The first time you run `longshot app`, macOS may ask for:
+- **Screen Recording** permission (System Settings → Privacy & Security → Screen Recording)
+
+No Accessibility permission is needed. The tool runs as a normal user process.
+
+## Web Capture Mode (Cross-Platform)
+
+Full-page screenshots of web pages using a headless browser. Works on macOS, Linux, and Windows.
+
+```bash
+# Basic
 longshot capture https://github.com
-
-# Specify output file
 longshot capture https://github.com -o github.png
 
-# Capture as JPEG with custom quality
-longshot capture https://news.ycombinator.com -f jpeg -q 85 -o hn.jpeg
-```
-
-### Device Emulation
-
-```bash
-# iPhone 14 Pro
+# Mobile device emulation
 longshot capture https://apple.com --device iphone-14
 
-# iPad
-longshot capture https://apple.com --device ipad
+# Dark mode
+longshot capture https://github.com --dark
 
-# List all available devices
-longshot devices
-```
+# JPEG/WebP with quality
+longshot capture https://news.ycombinator.com -f jpeg -q 85
 
-### Dark Mode
-
-```bash
-longshot capture https://github.com --dark -o github_dark.png
-```
-
-### Hide Elements
-
-```bash
 # Hide cookie banners and popups
 longshot capture https://example.com --hide ".cookie-banner" --hide "#popup"
 
-# Keep fixed headers/footers visible
-longshot capture https://example.com --no-hide-fixed
-```
-
-### Custom CSS/JavaScript
-
-```bash
-# Inject CSS
+# Inject custom CSS
 longshot capture https://example.com --css "body { font-size: 20px !important; }"
 
-# Run JavaScript before capture
-longshot capture https://example.com --js "document.querySelector('.modal').remove()"
+# Batch capture
+longshot batch https://github.com https://apple.com -o ./screenshots
 ```
 
-### Batch Capture
+### Device Presets
 
 ```bash
-# Capture multiple URLs
-longshot batch https://github.com https://apple.com https://google.com
-
-# With options
-longshot batch url1 url2 url3 -o ./screenshots -f jpeg --dark
+longshot devices  # show all presets
 ```
 
-### Advanced Options
-
-```bash
-# Custom viewport size
-longshot capture https://example.com -W 1920 -H 1080
-
-# Higher scale for extra crisp output
-longshot capture https://example.com -s 3.0
-
-# Wait for a specific element to appear
-longshot capture https://example.com --wait-for ".main-content"
-
-# Use a different wait strategy
-longshot capture https://example.com -w load        # Wait for load event
-longshot capture https://example.com -w networkidle  # Wait for network idle (default)
-
-# Custom timeouts and delays
-longshot capture https://example.com --timeout 60000 --delay 2.0 --scroll-delay 0.5
-
-# Set max capture height (pixels)
-longshot capture https://example.com --max-height 30000
-
-# Use Firefox or WebKit engine
-longshot capture https://example.com --browser firefox
-longshot capture https://example.com --browser webkit
-
-# Viewport-only screenshot (no scrolling)
-longshot capture https://example.com --no-full-page
-```
-
-## Available Devices
-
-| Name        | Description            | Viewport   | Scale | Mobile |
-|-------------|------------------------|------------|-------|--------|
-| desktop     | Desktop (1440px)       | 1440×900   | 2.0x  |        |
-| desktop-hd  | Desktop HD (1920px)    | 1920×1080  | 2.0x  |        |
-| desktop-sm  | Desktop Small (1280px) | 1280×800   | 2.0x  |        |
-| iphone-14   | iPhone 14 Pro          | 393×852    | 3.0x  | ✓      |
-| iphone-se   | iPhone SE              | 375×667    | 2.0x  | ✓      |
-| ipad        | iPad Pro 12.9          | 1024×1366  | 2.0x  | ✓      |
-| ipad-mini   | iPad Mini              | 768×1024   | 2.0x  | ✓      |
-
-## How It Works
-
-1. **Launch** a headless Chromium browser (sandboxed, no system impact)
-2. **Navigate** to the URL and wait for the page to fully load
-3. **Scroll** through the entire page to trigger lazy-loaded images and content
-4. **Clean up** by hiding fixed/sticky elements (headers, footers, cookie banners)
-5. **Capture** the full page as a single image
-6. **Save** in your chosen format (PNG/JPEG/WebP)
-
-The tool runs entirely in a sandboxed headless browser — it never modifies your system, intercepts keyboard/mouse input, or require any accessibility permissions.
+| Name | Viewport | Scale | Mobile |
+|------|----------|-------|--------|
+| desktop | 1440×900 | 2.0x | |
+| desktop-hd | 1920×1080 | 2.0x | |
+| desktop-sm | 1280×800 | 2.0x | |
+| iphone-14 | 393×852 | 3.0x | Yes |
+| iphone-se | 375×667 | 2.0x | Yes |
+| ipad | 1024×1366 | 2.0x | Yes |
+| ipad-mini | 768×1024 | 2.0x | Yes |
 
 ## Python API
 
-You can also use LongShot programmatically:
-
 ```python
-from longshot.capture import CaptureOptions, OutputFormat, run_capture
+# Web capture
+from longshot.capture import CaptureOptions, run_capture
 
-options = CaptureOptions(
-    url="https://github.com",
-    output="github.png",
-    device="desktop",
-    format=OutputFormat.PNG,
-    dark_mode=True,
-)
+result = run_capture(CaptureOptions(url="https://github.com", output="gh.png"))
+print(f"{result.width}x{result.height}")
 
-result = run_capture(options, on_progress=print)
-print(f"Saved: {result.path} ({result.width}x{result.height})")
+# App capture (macOS only)
+from longshot.macos import find_windows_by_app
+from longshot.app_capture import AppCaptureOptions, capture_app
+
+windows = find_windows_by_app("WeChat")
+result = capture_app(AppCaptureOptions(window=windows[0], output="chat.png"))
 ```
+
+## Architecture
+
+```
+longshot/
+├── cli.py            CLI interface (click + rich)
+├── capture.py        Web capture engine (Playwright)
+├── app_capture.py    App capture orchestrator (scroll → capture → stitch)
+├── stitcher.py       Image stitching (overlap detection via NCC, frame assembly)
+├── macos.py          macOS helpers (window list, screencapture, scroll events)
+└── devices.py        Device presets for web capture
+```
+
+### Stitching Algorithm
+
+1. **Fast scan**: Pick the most distinctive row from the template strip and scan the next frame with vectorized numpy operations.
+2. **NCC verification**: Verify top candidates using normalized cross-correlation on the full strip.
+3. **Fixed region detection**: Compare two frames to find rows that don't change between scrolls (headers, footers).
+4. **Assembly**: Concatenate unique content from each frame, preserving a single header and footer.
 
 ## Development
 
 ```bash
-# Install with dev dependencies
 pip install -e ".[dev]"
-
-# Run tests
 pytest tests/ -v
 
-# Install browser for testing
-python -m playwright install chromium
+# Stitcher tests run on any platform (no macOS required)
+pytest tests/test_stitcher.py -v
 ```
+
+## Troubleshooting
+
+**"Screen recording permission is required"**
+→ Open System Settings → Privacy & Security → Screen Recording → enable your terminal app.
+
+**Scroll not working for my app**
+→ Try different methods: `-m wheel`, `-m pagedown`, `-m arrow`
+→ Adjust amount: `-a 3` (less) or `-a 10` (more)
+→ Increase delay: `--delay 1.0`
+
+**Overlap detection failing**
+→ Lower confidence threshold: `--confidence 0.80`
+→ Increase scroll delay for animation-heavy apps: `--delay 1.5`
+
+**Fixed header/footer not detected correctly**
+→ Use manual crop: `--crop-top 80 --crop-bottom 60`
+→ Disable auto-detection: `--no-auto-detect`
 
 ## License
 
