@@ -1,0 +1,1 @@
+# long-screenshot-mac
